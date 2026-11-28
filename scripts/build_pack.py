@@ -55,10 +55,10 @@ def main():
                 if i % 200 == 0:
                     print(f"{market}: {i} ts read", flush=True)
                 d = B.series_map(res)
-                for fy in range(2016, 2026):
-                    m = B.fy_metrics(d, fy, rf, FX, market)
+                for fye in (d.get("annualTotalRevenue") or {}):
+                    m = B.fy_metrics(d, fye, rf, FX, market)
                     if m:
-                        metrics.setdefault(sym, {})[str(fy)] = m
+                        metrics.setdefault(sym, {})[fye] = m
         for sym in list(metrics):
             if market == "US":
                 shares[sym] = us_shares.get(sym, {}).get("shares")

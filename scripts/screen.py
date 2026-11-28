@@ -63,6 +63,20 @@ class Yahoo:
         return self.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
                         f"?range={rng}&interval=1d")
 
+    def chart_monthly(self, sym, rng="6y"):
+        """Month-end closes as {YYYY-MM: close}."""
+        d = self.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
+                     f"?range={rng}&interval=1mo")
+        out = {}
+        try:
+            r = d["chart"]["result"][0]
+            for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
+                if c:
+                    out[datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m")] = c
+        except Exception:
+            pass
+        return out
+
     def timeseries(self, sym):
         url = ("https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/"
                f"timeseries/{sym}?symbol={sym}&type={','.join(TS_TYPES)}"
@@ -126,8 +140,8 @@ def us_universe(y):
             and "." not in u["symbol"] and "-" not in u["symbol"]
             and u.get("exch") in ("NMS", "NYQ")]
     pool = sorted({u["symbol"]: u for u in pool}.values(), key=lambda x: -x["mcap"])
-    step = max(len(pool) // 150, 1)
-    return pool[::step][:150]
+    step = max(len(pool) // 400, 1)
+    return pool[::step][:400]
 
 # ------------------------------------------------------------------ compute
 def series_map(res):
@@ -144,17 +158,21 @@ def series_map(res):
                 if rv is not None:
                     m[v.get("asOfDate")] = (rv, v.get("currencyCode"))
             if m:
-                out[name] = m
+                out.setdefault(name, {}).update(m)
     return out
 
 def metrics_for(d, rf, fx, market):
-    """d = series map. Returns dict with roic/g/gm/spread/qev or None."""
+    """Latest reported fiscal year."""
     rev_map = d.get("annualTotalRevenue") or {}
     if not rev_map:
         return None
-    key = max(rev_map)  # latest reported fiscal year
-    if not key.endswith("12-31") and market == "US":
-        pass  # accept off-cycle year-ends
+    return fy_metrics(d, max(rev_map), rf, fx, market)
+
+def fy_metrics(d, key, rf, fx, market):
+    """Metrics for one fiscal-year asOfDate key ('YYYY-12-31')."""
+    rev_map = d.get("annualTotalRevenue") or {}
+    if key not in rev_map:
+        return None
     rev, ccy = rev_map[key]
     rate = fx.get(ccy, 1.0)
     if not rev or rev <= 0:
