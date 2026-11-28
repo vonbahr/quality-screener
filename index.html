@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quality Screener</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#c9d1d9; --dim:#8b949e; --brand:#58a6ff; --green:#3fb950; --red:#f85149; }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--txt); font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif; margin:0; padding:24px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--dim); font-size:13px; margin-bottom:16px; }
+  .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  button, select { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 14px; cursor:pointer; font-size:14px; }
+  button.on { background:var(--brand); color:#0d1117; border-color:var(--brand); font-weight:600; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow-x:auto; margin-bottom:16px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { padding:7px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--dim); font-weight:600; cursor:pointer; user-select:none; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+  tr:hover td { background:#1c2128; }
+  .pos { color:var(--green); } .neg { color:var(--red); }
+  .foot { color:var(--dim); font-size:12px; margin-top:16px; max-width:760px; }
+  td.sym { font-family:ui-monospace,monospace; color:var(--brand); }
+  .new td:first-child::before { content:"+ "; color:var(--green); font-weight:700; }
+  .out td:first-child::before { content:"− "; color:var(--red); font-weight:700; }
+  .kpi { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .kpi div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:130px; }
+  .kpi b { display:block; font-size:19px; }
+  .kpi span { color:var(--dim); font-size:12px; }
+  svg { display:block; }
+  .hide { display:none; }
+  .label { color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<h1>Quality Screener</h1>
+<div class="sub">Rankning enligt (ROIC − rf) × tillväxt och tillväxt × bruttomarginal / börsvärde. Uppdateras månadligen automatiskt.</div>
+
+<div class="row" id="views">
+  <button data-v="screen" class="on">Screening</button>
+  <button data-v="backtest">Backtest (månadsrotation)</button>
+</div>
+
+<!-- ============ SCREENING VIEW ============ -->
+<div id="v-screen">
+  <div class="row" id="tabs"></div>
+  <div class="row label" id="meta"></div>
+  <div class="row" id="sig"></div>
+  <div class="card"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+</div>
+
+<!-- ============ BACKTEST VIEW ============ -->
+<div id="v-backtest" class="hide">
+  <div class="row" id="btabs"></div>
+  <div class="row">
+    <span class="label">Portföljstorlek:</span>
+    <select id="nsel"></select>
+    <span class="label" id="btinfo"></span>
+  </div>
+  <div class="kpi" id="kpi"></div>
+  <div class="card" id="chart"></div>
+  <div class="row"><span class="label">Ekvitorkurva: vald portfölj, universum (equal-weight) och index. Klicka i tabellen för att byta n.</span></div>
+  <div class="card"><table id="btable"><thead></thead><tbody></tbody></table></div>
+  <div class="row" style="margin-top:16px"><span class="label">Månadsrotation: köpta (+) och sålda (−) aktier per månad för vald portföljstorlek.</span></div>
+  <div class="card"><table id="rot"><thead></thead><tbody></tbody></table></div>
+</div>
+
+<div class="foot" id="disc"></div>
+
+<script>
+const SIGS = [["combined","Kombinerad rankning"],["spread","Spread: (ROIC−rf)×g"],["qev","qEV: g×GM/börsvärde"]];
+const COLS = [["symbol","Symbol"],["name","Bolag"],["fy","FY"],["roic","ROIC %"],["g","Tillväxt %"],["gm","GM %"],["mcap_bn","Mdr SEK/USD"],["spread","Spread"],["qev","qEV"]];
+let S = { view:"screen", market:"SE", sig:"combined", sort:"spread", dir:-1, n:6, data:null, bt:null };
+
+async function init(){
+  const [d, b] = await Promise.all([fetch("data.json").then(r=>r.json()), fetch("backtest.json").then(r=>r.json())]);
+  S.data = d; S.bt = b;
+  document.getElementById("disc").textContent = d.disclaimer;
+  const tabs = document.getElementById("tabs"), sig = document.getElementById("sig");
+  ["SE","US"].forEach(m=>{
+    const x=document.createElement("button"); x.textContent = m==="SE"?"Sverige":"USA";
+    x.onclick=()=>{ S.market=m; render(); }; x.dataset.m=m; tabs.appendChild(x);
+  });
+  SIGS.forEach(([s,label])=>{
+    const x=document.createElement("button"); x.textContent=label; x.dataset.s=s;
+    x.onclick=()=>{ S.sig=s; S.sort=s; S.dir=-1; render(); }; sig.appendChild(x);
+  });
+  const btabs = document.getElementById("btabs");
+  ["SE","US"].forEach(m=>{
+    const x=document.createElement("button"); x.textContent = m==="SE"?"Sverige":"USA";
+    x.onclick=()=>{ S.market=m; renderBT(); }; x.dataset.m=m; btabs.appendChild(x);
+  });
+  const sel = document.getElementById("nsel");
+  for (let n=2;n<=20;n++){ const o=document.createElement("option"); o.value=n; o.textContent="Top "+n; sel.appendChild(o); }
+  sel.value = 6;
+  sel.onchange = ()=>{ S.n = +sel.value; renderBT(); };
+  document.querySelectorAll("#views button").forEach(b=>b.onclick=()=>{
+    S.view=b.dataset.v;
+    document.querySelectorAll("#views button").forEach(x=>x.classList.toggle("on",x===b));
+    document.getElementById("v-screen").classList.toggle("hide", S.view!=="screen");
+    document.getElementById("v-backtest").classList.toggle("hide", S.view!=="backtest");
+    if (S.view==="backtest") renderBT();
+  });
+  render();
+}
+function fmt(v){ return v==null ? "–" : (typeof v==="number" ? (Math.abs(v)>=1000 ? v.toLocaleString("sv-SE") : v) : v); }
+function render(){
+  const {market,sig,sort,dir} = S, md = S.data.markets[market];
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.m===market));
+  document.querySelectorAll("#sig button").forEach(b=>b.classList.toggle("on", b.dataset.s===sig));
+  document.getElementById("meta").innerHTML =
+    `Uppdaterad: <b>${S.data.updated}</b> &nbsp; Riskfri ränta: <b>${S.data.riskfree}%</b> &nbsp; Universum: <b>${md.universe}</b> &nbsp; Efter filter: <b>${md.filtered}</b>`;
+  const rows = [...md["top_"+sig]].sort((a,b)=> (a[sort]-b[sort])*dir);
+  document.querySelector("#tbl thead").innerHTML = "<tr>"+COLS.map(([k,l])=>
+    `<th onclick="setSort('${k}')">${l}${sort===k?(dir<0?" ▾":" ▴"):""}</th>`).join("")+"</tr>";
+  document.querySelector("#tbl tbody").innerHTML = rows.map(r=>
+    "<tr>"+COLS.map(([k])=>{
+      const v=r[k]; const cls = typeof v==="number" && v<0 ? "neg" : "pos";
+      return k==="symbol" ? `<td class="sym">${v}</td>` : `<td class="${cls}">${fmt(v)}</td>`;
+    }).join("")+"</tr>").join("");
+}
+function setSort(k){
+  if (S.sort===k) S.dir*=-1; else { S.sort=k; S.dir = (k==="name"||k==="symbol")?1:-1; }
+  render();
+}
+/* ---------- backtest ---------- */
+function renderBT(){
+  const md = S.bt.markets[S.market], n = S.n;
+  document.querySelectorAll("#btabs button").forEach(b=>b.classList.toggle("on", b.dataset.m===S.market));
+  document.getElementById("btinfo").textContent =
+    `${md.months.length} månadsrotationer ${md.months[0]} – ${md.months[md.months.length-1]}`;
+  const st = md.results[String(n)].stats;
+  document.getElementById("kpi").innerHTML =
+    k(`Total ${n} aktier`, st.total) + k("CAGR/år", st.cagr) + k("Universum", md.universe.total) +
+    k("Index", md.index.total) + k("Andel vinstmånader", st.hit) + k("Max nedgång", st.maxdd);
+  function k(l,v){ const cls = (l==="Max nedgång" ? (v<-30?"neg":"pos") : (v>=0?"pos":"neg"));
+    return `<div><span>${l}</span><b class="${cls}">${v}${l.includes("Andel")?"%":"%"}</b></div>`; }
+  drawChart(md, n);
+  drawStatsTable(md, n);
+  drawRotation(md, n);
+}
+function drawChart(md, n){
+  const months = md.months;
+  const series = [
+    { label:"Top "+n, data: md.results[String(n)].stats.equity, color:"#58a6ff" },
+    { label:"Universum", data: md.universe.equity, color:"#8b949e" },
+    { label:"Index", data: md.index.equity, color:"#3fb950" },
+  ];
+  const W = 860, H = 300, P = {l:44,r:12,t:12,b:24};
+  const all = series.flatMap(s=>s.data);
+  const min = Math.min(...all, 0.9), max = Math.max(...all, 1.02);
+  const X = i => P.l + (W-P.l-P.r) * i/(months.length-1);
+  const Y = v => H-P.b - (H-P.t-P.b) * (v-min)/(max-min);
+  let g = "";
+  for (let k2=0;k2<=4;k2++){
+    const v = min + (max-min)*k2/4, y = Y(v);
+    g += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="#30363d" stroke-width="1"/>
+          <text x="${P.l-6}" y="${y+4}" fill="#8b949e" font-size="10" text-anchor="end">${(v*100-100).toFixed(0)}%</text>`;
+  }
+  const step = Math.ceil(months.length/8);
+  months.forEach((m,i)=>{ if(i%step===0)
+    g += `<text x="${X(i)}" y="${H-6}" fill="#8b949e" font-size="10" text-anchor="middle">${m}</text>`; });
+  series.forEach(s=>{
+    const pts = s.data.map((v,i)=>`${X(i)},${Y(v)}`).join(" ");
+    g += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts}"/>`;
+  });
+  const leg = series.map((s,i)=>`<rect x="${P.l+i*140}" y="4" width="10" height="10" fill="${s.color}"/><text x="${P.l+i*140+14}" y="13" fill="#c9d1d9" font-size="11">${s.label}</text>`).join("");
+  document.getElementById("chart").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%">${leg}${g}</svg>`;
+}
+function drawStatsTable(md, curN){
+  const head = `<tr><th>n</th><th>Total %</th><th>CAGR %</th><th>Vinstmån %</th><th>MaxDD %</th><th>Total vs univ</th></tr>`;
+  const rows = Object.keys(md.results).map(n=>{
+    const s = md.results[n].stats;
+    const d = (s.total - md.universe.total);
+    return `<tr style="${+n===curN?"background:#1c2128":""}" onclick="pickN(${n})" cursor="pointer">
+      <td class="sym">${n}</td>
+      <td class="${s.total>=0?"pos":"neg"}">${s.total}</td>
+      <td class="${s.cagr>=0?"pos":"neg"}">${s.cagr}</td>
+      <td>${s.hit}</td>
+      <td class="neg">${s.maxdd}</td>
+      <td class="${d>=0?"pos":"neg"}">${d>0?"+":""}${d.toFixed(1)}</td></tr>`;
+  }).join("");
+  document.getElementById("btable").innerHTML = head + rows;
+}
+function pickN(n){ S.n = n; document.getElementById("nsel").value = n; renderBT(); }
+function drawRotation(md, n){
+  const names = md.names || {};
+  const months = md.months, holds = md.holdings[String(n)];
+  document.querySelector("#rot thead").innerHTML = "<tr><th>Månad</th><th>Köpt (nytt innehav)</th><th>Såld (lämnat)</th><th>Innehav</th></tr>";
+  let body = "", prev = [];
+  months.forEach(m=>{
+    const cur = holds[m] || [];
+    const bought = cur.filter(s=>!prev.includes(s));
+    const sold = prev.filter(s=>!cur.includes(s));
+    const list = a => a.map(s=>`<span class="sym" style="margin-right:6px">${s.replace(".ST","")}</span>`).join("");
+    body += `<tr>
+      <td>${m}</td>
+      <td class="pos">${bought.length?list(bought):"–"}</td>
+      <td class="neg">${sold.length?list(sold):"–"}</td>
+      <td>${list(cur)}</td></tr>`;
+    prev = cur;
+  });
+  document.querySelector("#rot tbody").innerHTML = body;
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+name: Monthly screening refresh
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"   # 06:00 UTC first day of every month
+  workflow_dispatch:       # manual run button
+
+permissions:
+  contents: write
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run screener + monthly-rotation backtest
+        run: |
+          python scripts/screen.py
+          python scripts/backtest.py
+      - name: Commit updated data
+        run: |
+          git config user.name "screener-bot"
+          git config user.email "actions@github.com"
+          git add data.json backtest.json
+          git commit -m "screening refresh $(date -u +%F)" || echo "no changes"
+          git push
