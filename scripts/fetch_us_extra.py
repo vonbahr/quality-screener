@@ -42,8 +42,8 @@ pool = sorted({u["symbol"]: u for u in pool}.values(), key=lambda x: -x["mcap"])
 (EXTRA / "us_pool.json").write_text(json.dumps(pool))
 print("full pool:", len(pool))
 
-step = max(len(pool) // 400, 1)
-sample = pool[::step][:400]
+# full pool: every qualifying symbol (pool is ~1000, no sampling)
+sample = pool
 names = {u["symbol"]: u["name"] for u in sample}
 (EXTRA / "us_sample400.json").write_text(json.dumps(sample))
 

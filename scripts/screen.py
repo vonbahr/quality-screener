@@ -140,8 +140,8 @@ def us_universe(y):
             and "." not in u["symbol"] and "-" not in u["symbol"]
             and u.get("exch") in ("NMS", "NYQ")]
     pool = sorted({u["symbol"]: u for u in pool}.values(), key=lambda x: -x["mcap"])
-    step = max(len(pool) // 400, 1)
-    return pool[::step][:400]
+    # full pool, no sampling (~1500 qualifying symbols)
+    return pool
 
 # ------------------------------------------------------------------ compute
 def series_map(res):

@@ -104,6 +104,7 @@ def simulate(market, names, shares, closes, idx, metrics, rf, log=print):
     md = {"months": months_used, "universe": stats(univ_rets),
           "index": stats(idx_rets), "results": {}, "holdings": {}, "names": names}
     md["universe_ret"] = univ_rets
+    md["index_ret"] = idx_rets
     for n in NS:
         if not res_n[n]:
             continue
@@ -184,13 +185,47 @@ def main():
         print(f"{market} done: n2 total {md['results']['2']['stats']['total']}% "
               f"univ {md['universe']['total']}% idx {md['index']['total']}%")
 
-    if args.market and OUT.exists():
-        old = json.loads(OUT.read_text())
-        old["markets"].update(out["markets"])
-        old["updated"] = out["updated"]
-        out = old
+    # MEMORY: preserve months from previous runs that the fresh fetch can no
+    # longer reach (Yahoo gives ~5-6y history), so the backtest accumulates
+    # over the years instead of restarting with a rolling window.
+    if OUT.exists():
+        out = merge_memory(out, json.loads(OUT.read_text()))
+        out["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     OUT.write_text(json.dumps(out))
     print(f"wrote {OUT}")
+
+
+def merge_memory(new_out, old):
+    for market, md_new in new_out["markets"].items():
+            md_old = old.get("markets", {}).get(market)
+            if not md_old:
+                continue
+            old_months = [m for m in md_old.get("months", []) if m not in md_new["months"]]
+            if not old_months:
+                continue
+            old_idx = {m: i for i, m in enumerate(md_old["months"])}
+            old_univ = md_old.get("universe_ret", [])
+            # stitch: old (frozen) months first, then fresh months
+            md_new["months"] = old_months + md_new["months"]
+            for n in md_new["results"]:
+                om = [old_idx[m] for m in old_months if m in old_idx]
+                old_m = [md_old["results"][n]["monthly"][i] for i in om] if n in md_old.get("results", {}) else []
+                md_new["results"][n]["monthly"] = old_m + md_new["results"][n]["monthly"]
+                md_new["results"][n]["stats"] = stats(md_new["results"][n]["monthly"])
+                md_new["holdings"][n] = {**{m: md_old["holdings"][n][m] for m in old_months if m in md_old.get("holdings", {}).get(n, {})},
+                                         **md_new["holdings"][n]}
+            ou = [old_univ[i] for i in (old_idx[m] for m in old_months) if i < len(old_univ)]
+            md_new["universe_ret"] = ou + md_new["universe_ret"]
+            md_new["universe"] = stats(md_new["universe_ret"])
+            old_ir = [md_old["index_ret"][i] for m in old_months
+                      if m in old_idx and old_idx[m] < len(md_old.get("index_ret", []))
+                      for i in [old_idx[m]]]
+            if old_ir:
+                md_new["index_ret"] = old_ir + md_new["index_ret"]
+                md_new["index"] = stats(md_new["index_ret"])
+            print(f"{market}: memory merged {len(old_months)} historical months")
+    old["markets"].update(new_out["markets"])
+    return old
 
 
 if __name__ == "__main__":
