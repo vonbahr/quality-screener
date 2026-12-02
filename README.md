@@ -1,10 +1,10 @@
-# Quality Screener
+# Quality and Growth Screener
 
 Statisk aktiescreening som rankar svenska (NASDAQ Stockholm, >1 mdr) och
 amerikanska (2-50 mdr USD) bolag med två signaler:
 
-- **spread** = (ROIC − riskfri ränta) × omsättningstillväxt (3-årig CAGR)
-- **qEV** = tillväxt × bruttomarginal × omsättning / börsvärde
+- **Kvalitetsspread (spread)** = (ROIC − riskfri ränta) × omsättningstillväxt (3-årig CAGR)
+- **Bruttovinstavkastning × tillväxt (qEV)** = tillväxt × bruttomarginal × omsättning / börsvärde = tillväxt × bruttovinst / börsvärde
 - **kombinerad** = rank-summa av de två, lägre är bättre
 
 Filter: positiv tillväxt, ROIC > riskfri ränta, positivt investerat kapital.
@@ -47,6 +47,13 @@ eller annan källa med längre historik.
 Stdlib only, inga pip-beroenden.
 
 ## Kända begränsningar (vara ärlig mot dig själv när du läser listorna)
+
+- SE- och US-universumen mäter olika storleksdjup: SE är alla STO-bolag över
+  1 mdr SEK (inklusive småbolag), US är midcaps 2-50 mdr USD. Jämför
+  kolumner inom marknaden, inte mellan marknaderna.
+- En bruten universumhämtning (pagineringsfel) kan tyst krympa urvalet.
+  backtest.py avbryter därför om poolen ligger under MIN_UNIVERSE
+  (SE 300, US 500).
 
 - Yahoo-data är inofficiell och innehåller fel, särskilt för små bolag.
 - Ingen survivorship-hantering: universumet är dagens, döda bolag saknas.

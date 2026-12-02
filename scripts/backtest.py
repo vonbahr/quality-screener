@@ -22,6 +22,9 @@ from screen import Yahoo, se_universe, us_universe, series_map, fy_metrics
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "backtest.json"
 NS = list(range(2, 21))
+# Sanity limits: a broken fetch (pagination failure etc.) can silently shrink
+# the universe and produce a misleading backtest. Hard floors per market.
+MIN_UNIVERSE = {"SE": 300, "US": 500}
 
 
 def stats(rets):
@@ -116,6 +119,12 @@ def simulate(market, names, shares, closes, idx, metrics, rf, log=print):
 def load_fresh(market, y, rf, fx, log=print):
     uni = se_universe(y) if market == "SE" else us_universe(y)
     log(f"{market} universe: {len(uni)}")
+    floor = MIN_UNIVERSE.get(market, 100)
+    if len(uni) < floor:
+        raise RuntimeError(
+            f"{market}: universe fetch returned only {len(uni)} stocks "
+            f"(floor {floor}); probably a broken fetch - aborting to avoid "
+            f"a misleading backtest")
     names, shares, metrics, closes = {}, {}, {}, {}
     for i, u in enumerate(uni, 1):
         sym = u["symbol"]
