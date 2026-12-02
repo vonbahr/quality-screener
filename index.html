@@ -15,7 +15,7 @@
   button.on { background:var(--brand); color:#0d1117; border-color:var(--brand); font-weight:600; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow-x:auto; margin-bottom:16px; }
   table { border-collapse:collapse; width:100%; font-size:13px; }
-  th, td { padding:70x 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th, td { padding:7px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
   th { color:var(--dim); font-weight:600; cursor:pointer; user-select:none; }
   th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
   tr:hover td { background:#1c2128; }
@@ -23,7 +23,7 @@
   .foot { color:var(--dim); font-size:12px; margin-top:16px; max-width:760px; }
   td.sym { font-family:ui-monospace,monospace; color:var(--brand); }
   .new td:first-child::before { content:"+ "; color:var(--green); font-weight:700; }
-  .out td:first-child::before { content:"â "; color:var(--red); font-weight:700; }
+  .out td:first-child::before { content:"− "; color:var(--red); font-weight:700; }
   .kpi { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
   .kpi div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:130px; }
   .kpi b { display:block; font-size:19px; }
@@ -35,12 +35,13 @@
 </head>
 <body>
 <h1>Quality and Growth Screener</h1>
-<div class="sub">Rankning enligt (ROIC â rf) Ã tillvÃ¤xt och tillvÃ¤xt Ã bruttomarginal / bÃ¶rsvÃ¤rde. Uppdateras mÃ¥nadcligen automatiskt.</div>
+<div class="sub">Rankning enligt (ROIC − rf) × tillväxt och tillväxt × bruttomarginal / börsvärde. Uppdateras månadligen automatiskt.</div>
 
-<div class="row" id="vieww">
+<div class="row" id="views">
   <button data-v="screen" class="on">Screening</button>
-  <button data-v="backtest">Backtest (mÃ¥nadsrotation)</button>
+  <button data-v="backtest">Backtest (månadsrotation)</button>
 </div>
+
 <!-- ============ SCREENING VIEW ============ -->
 <div id="v-screen">
   <div class="row" id="tabs"></div>
@@ -53,23 +54,23 @@
 <div id="v-backtest" class="hide">
   <div class="row" id="btabs"></div>
   <div class="row">
-    <span class="label">PortfÃ¶ljstorlek:</span>
+    <span class="label">Portföljstorlek:</span>
     <select id="nsel"></select>
     <span class="label" id="btinfo"></span>
   </div>
   <div class="kpi" id="kpi"></div>
   <div class="card" id="chart"></div>
-  <div class="row"><span class="label">Ekvitorkurva: vald portfÃ¶lj, universum (equal-weight) och index. Klicka i tabellen fÃ¶r att byta n.</span></div>
+  <div class="row"><span class="label">Ekvitorkurva: vald portfölj, universum (equal-weight) och index. Klicka i tabellen för att byta n.</span></div>
   <div class="card"><table id="btable"><thead></thead><tbody></tbody></table></div>
-  <div class="row" style="margin-top:16px"><span class="label">MÃ¥nadsrotation: kÃ¶pta (+) och sÃ¥lda (â) aktier per mÃ¥nad fÃ¶r vald portfÃ¶ljstorlek.</span></div>
+  <div class="row" style="margin-top:16px"><span class="label">Månadsrotation: köpta (+) och sålda (−) aktier per månad för vald portföljstorlek.</span></div>
   <div class="card"><table id="rot"><thead></thead><tbody></tbody></table></div>
 </div>
 
 <div class="foot" id="disc"></div>
 
 <script>
-const SIGS = [["combined","Kombinerad rankning"],["spread","Kvalitetsspread: (ROICârf)ÃtillvÃ¤xt"],["qev","g Ã bruttovinst / bÃ¶rsvÃ¤rde"]];
-const COLS = [["symbol","Symbol"],["name","Bolag"],["fy","FY"],["roic","ROIC %"],["g","TillvÃ¤xt %"],["gm","GM %"],["mcap_bn","Mdr SEK/USD"],["spread","Kvalitetsspread"],["qev","gÃGP/EV"]];
+const SIGS = [["combined","Kombinerad rankning"],["spread","Kvalitetsspread: (ROIC−rf)×tillväxt"],["qev","g × bruttovinst / börsvärde"]];
+const COLS = [["symbol","Symbol"],["name","Bolag"],["fy","FY"],["roic","ROIC %"],["g","Tillväxt %"],["gm","GM %"],["mcap_bn","Mdr SEK/USD"],["spread","Kvalitetsspread"],["qev","g×GP/EV"]];
 let S = { view:"screen", market:"SE", sig:"combined", sort:"spread", dir:-1, n:6, data:null, bt:null };
 
 async function init(){
@@ -103,16 +104,16 @@ async function init(){
   });
   render();
 }
-function fmt(v){ return v==null ? "â" : (typeof v==="number" ? (Math.abs(v)>=1000 ? v.toLocaleString("sv-SE") : v) : v); }
+function fmt(v){ return v==null ? "–" : (typeof v==="number" ? (Math.abs(v)>=1000 ? v.toLocaleString("sv-SE") : v) : v); }
 function render(){
   const {market,sig,sort,dir} = S, md = S.data.markets[market];
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.m===market));
   document.querySelectorAll("#sig button").forEach(b=>b.classList.toggle("on", b.dataset.s===sig));
   document.getElementById("meta").innerHTML =
-    `Upddaterad: <b>${S.data.updated}</b> &nbsp; Riskfri rÃ¤nta: <b>${S.data.riskfree}%</b> &nbsp; Universum: <b>${md.universe}</b> &nbsp; Efter filter: <b>${md.filtered}</b>`;
+    `Uppdaterad: <b>${S.data.updated}</b> &nbsp; Riskfri ränta: <b>${S.data.riskfree}%</b> &nbsp; Universum: <b>${md.universe}</b> &nbsp; Efter filter: <b>${md.filtered}</b>`;
   const rows = [...md["top_"+sig]].sort((a,b)=> (a[sort]-b[sort])*dir);
   document.querySelector("#tbl thead").innerHTML = "<tr>"+COLS.map(([k,l])=>
-    `<th onclick="setSort('${k}')">${l}${sort===k?(dir<0?" â¾":" â´"):""}</th>`).join("")+"</tr>";
+    `<th onclick="setSort('${k}')">${l}${sort===k?(dir<0?" ▾":" ▴"):""}</th>`).join("")+"</tr>";
   document.querySelector("#tbl tbody").innerHTML = rows.map(r=>
     "<tr>"+COLS.map(([k])=>{
       const v=r[k]; const cls = typeof v==="number" && v<0 ? "neg" : "pos";
@@ -123,17 +124,17 @@ function setSort(k){
   if (S.sort===k) S.dir*=-1; else { S.sort=k; S.dir = (k==="name"||k==="symbol")?1:-1; }
   render();
 }
-/* --------- backtest ----------- */
+/* ---------- backtest ---------- */
 function renderBT(){
   const md = S.bt.markets[S.market], n = S.n;
   document.querySelectorAll("#btabs button").forEach(b=>b.classList.toggle("on", b.dataset.m===S.market));
   document.getElementById("btinfo").textContent =
-    `${md.months.length} mÃ¥nadsrotationer ${md.months[0]} â ${md.months[md.months.length-1]}`;
+    `${md.months.length} månadsrotationer ${md.months[0]} – ${md.months[md.months.length-1]}`;
   const st = md.results[String(n)].stats;
   document.getElementById("kpi").innerHTML =
-    k(`Total ${n} aktier`, st.total) + k("CAGR/Ã¥r", st.cagr) + k("Universum", md.universe.total) +
-    k("Index", md.index.total) + k("Andel vinstmÃ¥nader", st.hit) + o("Max nedgÃ¥ng", st.maxdd);
-  function k(l,v){ const cls = (l==="Max nedgÃ¥ng" ? (v<-30?"neg":"pos") : (v>=0?"pos":"neg"));
+    k(`Total ${n} aktier`, st.total) + k("CAGR/år", st.cagr) + k("Universum", md.universe.total) +
+    k("Index", md.index.total) + k("Andel vinstmånader", st.hit) + k("Max nedgång", st.maxdd);
+  function k(l,v){ const cls = (l==="Max nedgång" ? (v<-30?"neg":"pos") : (v>=0?"pos":"neg"));
     return `<div><span>${l}</span><b class="${cls}">${v}${l.includes("Andel")?"%":"%"}</b></div>`; }
   drawChart(md, n);
   drawStatsTable(md, n);
@@ -169,8 +170,8 @@ function drawChart(md, n){
     `<svg viewBox="0 0 ${W} ${H}" width="100%">${leg}${g}</svg>`;
 }
 function drawStatsTable(md, curN){
-  const head = `<tr><th>n</th><th>Total %</th><th>CAGR %</th><th>VaR 95 %</th><th>MaxDD %</th><th>StdAv mÃ¥n %</th><th>Sharpe</th><th>Sortino</th></tr>`;
-  const RF = 0.02; // riskfri rÃ¤nta, Ã¥rligen
+  const head = `<tr><th>n</th><th>Total %</th><th>CAGR %</th><th>VaR 95 %</th><th>MaxDD %</th><th>StdAv mån %</th><th>Sharpe</th><th>Sortino</th></tr>`;
+  const RF = 0.02; // riskfri ränta, årligen
   const rows = Object.keys(md.results).map(n=>{
     const s = md.results[n].stats;
     const eq = s.equity || [];
@@ -185,7 +186,7 @@ function drawStatsTable(md, curN){
     const d = sd*100;
     const sharpe = sd>0 ? (mean-rfM)/sd*Math.sqrt(12) : 0;
     const sortino = downside>0 ? (mean-rfM)/downside*Math.sqrt(12) : 0;
-    return `<tr style="${+n===curN?background:#1c2128":""}" onclick="pickN(${n})" cursor="pointer">
+    return `<tr style="${+n===curN?"background:#1c2128":""}" onclick="pickN(${n})" cursor="pointer">
       <td class="sym">${n}</td>
       <td class="${s.total>=0?"pos":"neg"}">${s.total}</td>
       <td class="${s.cagr>=0?"pos":"neg"}">${s.cagr}</td>
@@ -200,8 +201,8 @@ function drawStatsTable(md, curN){
 function pickN(n){ S.n = n; document.getElementById("nsel").value = n; renderBT(); }
 function drawRotation(md, n){
   const names = md.names || {};
-  const months = md.months, holds = md.holdings[String(n)]];
-  document.querySelector("#rot thead").innerHTML = "<tr><th>MÃ¥nad</th><th>KÃ¶pt (nytt innehav)</th><th>SÃ©ld (lÃ¤lnat)</th><th>Innehav</th></tr>";
+  const months = md.months, holds = md.holdings[String(n)];
+  document.querySelector("#rot thead").innerHTML = "<tr><th>Månad</th><th>Köpt (nytt innehav)</th><th>Såld (lämnat)</th><th>Innehav</th></tr>";
   let body = "", prev = [];
   months.forEach(m=>{
     const cur = holds[m] || [];
@@ -209,9 +210,9 @@ function drawRotation(md, n){
     const sold = prev.filter(s=>!cur.includes(s));
     const list = a => a.map(s=>`<span class="sym" style="margin-right:6px">${s.replace(".ST","")}</span>`).join("");
     body += `<tr>
-      <td>${m|</td>
-      <td class="pos">${bought.length?list(bought):"â"}</td>
-      <td class="neg">${sold.length?list(sold):"â"}</td>
+      <td>${m}</td>
+      <td class="pos">${bought.length?list(bought):"–"}</td>
+      <td class="neg">${sold.length?list(sold):"–"}</td>
       <td>${list(cur)}</td></tr>`;
     prev = cur;
   });
