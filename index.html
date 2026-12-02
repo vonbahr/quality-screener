@@ -132,7 +132,7 @@ function renderBT(){
   const st = md.results[String(n)].stats;
   document.getElementById("kpi").innerHTML =
     k(`Total ${n} aktier`, st.total) + k("CAGR/Ã¥r", st.cagr) + k("Universum", md.universe.total) +
-    k("Index", md.index.total) + k("Andel vinstmÃ¥nader", st.hit) + k("Max nedgÃ¥ng", st.maxdd);
+    k("Index", md.index.total) + k("Andel vinstmÃ¥nader", st.hit) + o("Max nedgÃ¥ng", st.maxdd);
   function k(l,v){ const cls = (l==="Max nedgÃ¥ng" ? (v<-30?"neg":"pos") : (v>=0?"pos":"neg"));
     return `<div><span>${l}</span><b class="${cls}">${v}${l.includes("Andel")?"%":"%"}</b></div>`; }
   drawChart(md, n);
@@ -221,4 +221,3 @@ init();
 </script>
 </body>
 </html>
- 
