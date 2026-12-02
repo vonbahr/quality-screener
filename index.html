@@ -132,8 +132,8 @@ function renderBT(){
     `${md.months.length} månadsrotationer ${md.months[0]} – ${md.months[md.months.length-1]}`;
   const st = md.results[String(n)].stats;
   document.getElementById("kpi").innerHTML =
-    k(`Total ${n} aktier`, st.total) + k("CAGR/år", st.cagr) + k("Universum", md.universe.total) +
-    k("Index", md.index.total) + k("Andel vinstmånader", st.hit) + k("Max nedgång", st.maxdd);
+    k(`Total ${n} aktier`, st.total) + k("CAGR/år", st.cagr) + k("Universum CAGR", md.universe.cagr) +
+    k("Index CAGR", md.index.cagr) + k("Andel vinstmånader", st.hit) + k("Max nedgång", st.maxdd);
   function k(l,v){ const cls = (l==="Max nedgång" ? (v<-30?"neg":"pos") : (v>=0?"pos":"neg"));
     return `<div><span>${l}</span><b class="${cls}">${v}${l.includes("Andel")?"%":"%"}</b></div>`; }
   drawChart(md, n);
