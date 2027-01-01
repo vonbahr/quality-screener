@@ -33,23 +33,40 @@ class Yahoo:
         except Exception:
             pass
         self.crumb = ""
-        try:
-            self.crumb = self.op.open("https://query1.finance.yahoo.com/v1/test/getcrumb",
-                                      timeout=15).read().decode().strip()
-        except Exception:
-            pass
+        for _pass in range(2):
+            for host in ("query1", "query2"):
+                try:
+                    c = self.op.open(f"https://{host}.finance.yahoo.com/v1/test/getcrumb",
+                                     timeout=15).read().decode().strip()
+                    if c and "<" not in c and len(c) < 64:
+                        self.crumb = c
+                        break
+                except Exception:
+                    continue
+            if self.crumb:
+                break
+            # refresh cookies once, then retry
+            for u in ("https://finance.yahoo.com", "https://fc.yahoo.com"):
+                try:
+                    self.op.open(u, timeout=15).read()
+                except Exception:
+                    pass
 
     def get(self, url, data=None, tries=3):
-        for i in range(tries):
-            try:
-                req = urllib.request.Request(url, data=data,
-                    headers={"Content-Type": "application/json"} if data else {})
-                with self.op.open(req, timeout=25) as r:
-                    return json.loads(r.read().decode())
-            except Exception:
-                if i == tries - 1:
-                    return None
-                time.sleep(2 * (i + 1))
+        urls = [url]
+        if "query1.finance.yahoo.com" in url:
+            urls.append(url.replace("query1.finance.yahoo.com", "query2.finance.yahoo.com"))
+        for u in urls:
+            for i in range(tries):
+                try:
+                    req = urllib.request.Request(u, data=data,
+                        headers={"Content-Type": "application/json"} if data else {})
+                    with self.op.open(req, timeout=25) as r:
+                        return json.loads(r.read().decode())
+                except Exception:
+                    if i == tries - 1:
+                        break
+                    time.sleep(2 * (i + 1))
         return None
 
     def screener(self, body):
@@ -287,6 +304,13 @@ def main():
         else:
             uni = us_universe(y)
         print(f"{market} universe: {len(uni)}")
+        if not cache:
+            floor = 300 if market == "SE" else 500
+            if len(uni) < floor:
+                raise RuntimeError(
+                    f"{market}: universe fetch returned only {len(uni)} stocks "
+                    f"(floor {floor}); probably a broken fetch - aborting "
+                    f"instead of committing an empty screening")
 
         rows, fails = [], 0
         us_shares = {}

@@ -11,20 +11,40 @@ permissions:
 jobs:
   screen:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run screener
+        run: python scripts/screen.py
+      - name: Commit screening data
+        run: |
+          git config user.name "screener-bot"
+          git config user.email "actions@github.com"
+          git add data.json
+          git commit -m "screening refresh $(date -u +%F)" || echo "no changes"
+          git pull --rebase origin main
+          git push
+
+  backtest:
+    needs: screen
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run screener + monthly-rotation backtest
-        run: |
-          python scripts/screen.py
-          python scripts/backtest.py
-      - name: Commit updated data
+      - name: Run backtest (failure does not block screening data)
+        run: python scripts/backtest.py
+        continue-on-error: true
+      - name: Commit backtest data
         run: |
           git config user.name "screener-bot"
           git config user.email "actions@github.com"
-          git add data.json backtest.json
-          git commit -m "screening refresh $(date -u +%F)" || echo "no changes"
+          git add backtest.json
+          git commit -m "backtest refresh $(date -u +%F)" || echo "no changes"
+          git pull --rebase origin main
           git push
